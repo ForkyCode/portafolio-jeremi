@@ -1,0 +1,205 @@
+/* Marco de ventana de escritorio de los 90, en morado. Solo el cromo; el interior no cambia. */
+.jc-win {
+  --w-face: #d9cde8;
+  --w-light: #ffffff;
+  --w-shadow: #6b5a85;
+  --w-dark: #2e073f;
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 1px;
+  /* tramado de 1 px alrededor */
+  background: repeating-conic-gradient(var(--w-shadow) 0% 25%, var(--w-face) 0% 50%) 0 0 / 2px 2px;
+  box-shadow: 3px 3px 0 rgba(10, 4, 20, 0.6);
+  will-change: transform;
+}
+
+.jc-win.jc-win-held {
+  box-shadow: 8px 8px 0 rgba(10, 4, 20, 0.55);
+}
+
+.jc-win-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 2px;
+  background: var(--w-face);
+  border: 2px solid;
+  border-color: var(--w-light) var(--w-shadow) var(--w-shadow) var(--w-light);
+}
+
+.jc-win-bar {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 0 2px 0 3px;
+  background: #5b4a78;
+  color: #d9cde8;
+}
+
+.jc-win-active .jc-win-bar {
+  background: #7a1cac;
+  color: #ffffff;
+}
+
+.jc-win-handle {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.jc-win-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'VT323', monospace;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.jc-win-close {
+  position: relative;
+  display: grid;
+  width: 20px;
+  height: 18px;
+  flex-shrink: 0;
+  place-items: center;
+  padding: 0;
+  background: var(--w-face);
+  color: var(--w-dark);
+  border: 2px solid;
+  border-color: var(--w-light) var(--w-shadow) var(--w-shadow) var(--w-light);
+}
+
+.jc-win-close::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.jc-win-close:active {
+  border-color: var(--w-shadow) var(--w-light) var(--w-light) var(--w-shadow);
+  padding: 1px 0 0 1px;
+}
+
+.jc-win-body {
+  min-height: 0;
+  flex: 1;
+  margin-top: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #140a26;
+  border: 2px solid;
+  border-color: var(--w-shadow) var(--w-light) var(--w-light) var(--w-shadow);
+}
+
+/* Estado "agarrada": marquesina punteada animada alrededor. */
+.jc-win-held::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #3de6f0 50%, transparent 50%) 0 0 / 8px 2px repeat-x,
+    linear-gradient(90deg, #3de6f0 50%, transparent 50%) 0 100% / 8px 2px repeat-x,
+    linear-gradient(0deg, #3de6f0 50%, transparent 50%) 0 0 / 2px 8px repeat-y,
+    linear-gradient(0deg, #3de6f0 50%, transparent 50%) 100% 0 / 2px 8px repeat-y;
+  animation: jcMarch 600ms linear infinite;
+}
+
+@keyframes jcMarch {
+  to {
+    background-position: 8px 0, -8px 100%, 0 -8px, 100% 8px;
+  }
+}
+
+@media (max-width: 767px) {
+  .jc-win {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    padding: 0;
+    box-shadow: none;
+    transform: none !important;
+  }
+  .jc-win-held::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jc-win-held::after {
+    animation: none !important;
+  }
+}
+
+/* Bento: tarjetas hermanas con filas internas alineadas (subgrid) */
+.jc-rowgrid {
+  --jc-gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--jc-gap);
+  margin-block-end: calc(var(--jc-gap) * -1);
+}
+
+@media (min-width: 768px) {
+  .jc-rowgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .jc-rowgrid {
+    --jc-gap: 16px;
+  }
+}
+
+.jc-rowcard {
+  display: flex;
+  flex-direction: column;
+  grid-row: span var(--rows, 1);
+  margin-block-end: var(--jc-gap);
+}
+
+/* Cada hijo directo es una fila; la separacion va en margen para que las filas vacias colapsen. */
+.jc-rowcard > * {
+  margin-block-end: 0.75rem;
+}
+.jc-rowcard > :last-child,
+.jc-rowcard > :empty {
+  margin-block-end: 0;
+}
+
+@supports (grid-template-rows: subgrid) {
+  .jc-rowcard {
+    display: grid;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+}
+
+/* Ventana de tamaño compacto (escritorio): se ajusta al contenido. */
+@media (min-width: 768px) {
+  .jc-win-fit {
+    display: flex;
+    flex-direction: column;
+  }
+  .jc-win-fit .jc-win-frame {
+    height: auto;
+    min-height: 0;
+  }
+}

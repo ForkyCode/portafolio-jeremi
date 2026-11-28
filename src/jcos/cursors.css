@@ -1,0 +1,38 @@
+/* Cursores vaporwave pixel-art (public/cursors). Siempre con el cursor estándar de respaldo. */
+*,
+*::before,
+*::after {
+  cursor: url('/cursors/arrow.svg') 2 2, auto;
+}
+
+a[href],
+button:not(:disabled),
+summary,
+select:not(:disabled),
+[role='button'],
+[role='tab'],
+label[for],
+input[type='checkbox']:not(:disabled),
+input[type='radio']:not(:disabled),
+input[type='range']:not(:disabled),
+input[type='button']:not(:disabled),
+input[type='submit']:not(:disabled) {
+  cursor: url('/cursors/hand.svg') 12 2, pointer;
+}
+
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='color'], [type='file']),
+textarea,
+[contenteditable='true'] {
+  cursor: text;
+}
+
+/* Agarre de ventanas (debe ir después de la regla de botones). */
+.jc-grab.jc-grab,
+.jc-grab.jc-grab * {
+  cursor: url('/cursors/hand.svg') 12 2, grab;
+}
+
+.jc-grab.jc-grabbing,
+.jc-grab.jc-grabbing * {
+  cursor: url('/cursors/grab.svg') 14 10, grabbing;
+}

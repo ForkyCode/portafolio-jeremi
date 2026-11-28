@@ -2,6 +2,94 @@
 @tailwind components;
 @tailwind utilities;
 
-html {
-  scroll-behavior: smooth;
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #0a0414;
+  color: #f5eeff;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 16px;
+  overflow: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid #ffe66b;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(10, 4, 20, 0.85);
+}
+
+.jc-fade-in {
+  animation: jcFade 200ms ease-out both;
+}
+
+@keyframes jcFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes jcWinIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.jc-win-in {
+  animation: jcWinIn 180ms ease-out both;
+}
+
+@keyframes jcNoise {
+  from { opacity: 0.25; }
+  to { opacity: 0; }
+}
+
+@keyframes jcPowerFade {
+  0%, 72% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes jcCrt {
+  0% { transform: scaleX(0) scaleY(0.005); filter: brightness(1); }
+  28% { transform: scaleX(1) scaleY(0.005); }
+  61% { transform: scaleX(1) scaleY(1); filter: brightness(1); }
+  62% { filter: brightness(2.5); }
+  72% { transform: scaleX(1) scaleY(1); filter: brightness(1); }
+  100% { transform: scaleX(1) scaleY(1); filter: brightness(1); }
+}
+
+@keyframes jcSway {
+  0%, 100% { transform: rotate(-1deg); }
+  50% { transform: rotate(1deg); }
+}
+
+.jc-scroll::-webkit-scrollbar { width: 10px; }
+.jc-scroll::-webkit-scrollbar-thumb { background: #4a1d7a; border-radius: 6px; }
+.jc-scroll::-webkit-scrollbar-track { background: #140a26; }
+
+@keyframes jcOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Fondo: capa estática y lienzo WebGL (src/jcos/Wallpaper.jsx) */
+@keyframes jcWallIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.jc-wall-canvas { animation: jcWallIn 600ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .jc-anim { animation: none !important; }
+  .jc-keep { animation-duration: 200ms !important; }
 }
