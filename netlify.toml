@@ -1,0 +1,13 @@
+# Configuración de Netlify: build de Vite y carpeta publicada.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Los mapas de la visualización y los recursos con hash no cambian: caché larga.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

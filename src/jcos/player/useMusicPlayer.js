@@ -1,0 +1,386 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import { tracks } from '../../data/tracks.js';
+
+const VOL_KEY = 'jcos_music_volume_v2'; // v2: el valor por defecto pasó a 10 %
+const STEP = 10;
+const API_SRC = 'https://w.soundcloud.com/player/api.js';
+const BLOCK_MS = 10000; // sin evento PLAY en este tiempo => autoplay bloqueado
+const EMIT_MS = 250; // el estado `time` de React se actualiza como mucho 4 veces por segundo
+const OPTS = {
+  hide_related: true,
+  show_comments: false,
+  show_user: false,
+  show_reposts: false,
+  show_teaser: false,
+  visual: false,
+  buying: false,
+  sharing: false,
+  download: false
+};
+
+function readVolume() {
+  try {
+    const raw = window.localStorage.getItem(VOL_KEY);
+    if (raw !== null) {
+      const n = Number(raw);
+      if (Number.isFinite(n)) return Math.min(100, Math.max(0, Math.round(n / STEP) * STEP));
+    }
+  } catch {
+    /* sin almacenamiento */
+  }
+  return 10;
+}
+
+const secs = (ms) => (ms > 0 ? ms / 1000 : 0);
+
+// ---- Estado compartido (singleton, fuera de React: los iframes no se destruyen nunca) ----
+let state = {
+  idx: 0,
+  playing: false,
+  started: false,
+  loading: false,
+  notice: '', // '' | 'error' | 'blocked'
+  volume: readVolume(),
+  time: 0,
+  duration: tracks[0] ? secs(tracks[0].durationMs) : 0,
+  durations: Object.fromEntries(tracks.map((t, i) => [i, Math.round(secs(t.durationMs))]))
+};
+const listeners = new Set();
+function set(patch) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+const subscribe = (l) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const getState = () => state;
+
+let apiPromise = null;
+let initPromise = null;
+// Dos reproductores de SoundCloud: el activo y uno de reserva con la pista siguiente ya cargada,
+// para que "siguiente" y el fin de pista arranquen sin esperar a que SoundCloud cargue.
+let slots = [];
+let active = 0;
+let wantPlay = false;
+let mutedFlag = false;
+let errors = 0;
+let blockTimer = 0;
+let noticeTimer = 0;
+let lastEmit = 0;
+let pos = { ms: 0, at: 0 };
+
+const norm = (i) => ((i % tracks.length) + tracks.length) % tracks.length;
+const cur = () => slots[active];
+
+function loadApi() {
+  if (apiPromise) return apiPromise;
+  apiPromise = new Promise((resolve, reject) => {
+    if (window.SC && window.SC.Widget) {
+      resolve(window.SC);
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = API_SRC;
+    s.async = true;
+    s.onload = () => (window.SC && window.SC.Widget ? resolve(window.SC) : reject(new Error('sc')));
+    s.onerror = () => reject(new Error('sc'));
+    document.head.appendChild(s);
+  });
+  apiPromise.catch(() => {
+    apiPromise = null;
+  });
+  return apiPromise;
+}
+
+function widgetSrc(url) {
+  const q = Object.entries(OPTS)
+    .map(([k, v]) => `${k}=${v}`)
+    .join('&');
+  return `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=false&${q}`;
+}
+
+function showNotice(kind) {
+  window.clearTimeout(noticeTimer);
+  set({ notice: kind });
+  noticeTimer = window.setTimeout(() => set({ notice: '' }), 4000);
+}
+
+function armBlockTimer() {
+  window.clearTimeout(blockTimer);
+  blockTimer = window.setTimeout(() => {
+    if (state.playing) return;
+    wantPlay = false;
+    set({ loading: false });
+    showNotice('blocked');
+  }, BLOCK_MS);
+}
+
+/** El volumen y el silencio se aplican siempre a los dos reproductores (SoundCloud usa 0–100). */
+function applyVolume() {
+  const v = mutedFlag ? 0 : state.volume;
+  slots.forEach((s) => {
+    try {
+      s.widget.setVolume(v);
+    } catch {
+      /* reproductor aún sin cargar */
+    }
+  });
+}
+
+function setDuration(ms) {
+  if (!(ms > 0)) return;
+  const sec = Math.round(ms / 1000);
+  set({
+    duration: ms / 1000,
+    durations: state.durations[state.idx] === sec ? state.durations : { ...state.durations, [state.idx]: sec }
+  });
+}
+
+function startPlayback(slot) {
+  armBlockTimer();
+  try {
+    slot.widget.setVolume(mutedFlag ? 0 : state.volume);
+    slot.widget.play();
+  } catch {
+    /* se reintenta cuando el reproductor avise de que está listo */
+  }
+}
+
+/** Un reproductor terminó de cargar su pista (evento READY o callback de load). */
+function slotReady(slot) {
+  slot.ready = true;
+  applyVolume();
+  if (slot !== cur()) return;
+  slot.widget.getDuration(setDuration);
+  if (wantPlay && !state.playing) startPlayback(slot);
+}
+
+function fail() {
+  errors += 1;
+  window.clearTimeout(blockTimer);
+  set({ playing: false, loading: false });
+  showNotice('error');
+  if (errors < tracks.length) go(state.idx + 1, true);
+  else {
+    errors = 0;
+    wantPlay = false;
+  }
+}
+
+function onPlay() {
+  window.clearTimeout(blockTimer);
+  errors = 0;
+  pos = { ms: pos.ms, at: performance.now() };
+  applyVolume();
+  set({ playing: true, started: true, loading: false, notice: '' });
+}
+function onPause() {
+  pos = { ms: getPositionMs(), at: performance.now() };
+  set({ playing: false });
+}
+function onProgress(e) {
+  const now = performance.now();
+  pos = { ms: e.currentPosition, at: now };
+  if (now - lastEmit >= EMIT_MS) {
+    lastEmit = now;
+    set({ time: e.currentPosition / 1000 });
+  }
+}
+
+function makeSlot(SC, idx) {
+  const f = document.createElement('iframe');
+  f.title = 'SoundCloud';
+  f.allow = 'autoplay';
+  f.setAttribute('aria-hidden', 'true');
+  f.tabIndex = -1;
+  f.width = '300';
+  f.height = '120';
+  f.style.cssText =
+    'position:fixed;left:0;bottom:0;width:300px;height:120px;border:0;opacity:0;pointer-events:none;z-index:-1';
+  f.src = widgetSrc(tracks[idx].url);
+  document.body.appendChild(f);
+  const slot = { widget: SC.Widget(f), idx, ready: false };
+  const E = SC.Widget.Events;
+  const mine = (fn) => (e) => {
+    if (slot === cur()) fn(e);
+  };
+  slot.widget.bind(E.READY, () => slotReady(slot));
+  slot.widget.bind(E.PLAY, () => {
+    // El de reserva nunca debe sonar: si arranca solo, se detiene.
+    if (slot === cur()) onPlay();
+    else slot.widget.pause();
+  });
+  slot.widget.bind(E.PAUSE, mine(onPause));
+  slot.widget.bind(E.PLAY_PROGRESS, mine(onProgress));
+  slot.widget.bind(E.FINISH, mine(() => go(state.idx + 1, true)));
+  slot.widget.bind(E.ERROR, mine(fail));
+  return slot;
+}
+
+/** Crea los dos reproductores (una sola vez): al quedar libre el navegador o en el primer play. */
+function ensureWidget() {
+  if (initPromise) return initPromise;
+  initPromise = loadApi()
+    .then((SC) => {
+      slots = [makeSlot(SC, state.idx)];
+      active = 0;
+      if (tracks.length > 1) slots.push(makeSlot(SC, norm(state.idx + 1)));
+    })
+    .catch(() => {
+      initPromise = null;
+      slots = [];
+      wantPlay = false;
+      set({ loading: false });
+      showNotice('error');
+    });
+  return initPromise;
+}
+
+/** Carga una pista en un reproductor. READY no vuelve a dispararse tras load(): se usa su callback. */
+function loadInto(slot, idx) {
+  slot.ready = false;
+  slot.idx = idx;
+  slot.widget.load(tracks[idx].url, { ...OPTS, auto_play: false, callback: () => slotReady(slot) });
+}
+
+/** Cambia a la pista `i`. Si el de reserva ya la tiene cargada, arranca al instante. */
+function go(i, play) {
+  const t = norm(i);
+  wantPlay = play;
+  pos = { ms: 0, at: performance.now() };
+  lastEmit = 0;
+  window.clearTimeout(blockTimer);
+  set({ idx: t, time: 0, duration: secs(tracks[t].durationMs), playing: false, loading: play });
+  if (!slots.length) {
+    if (play) ensureWidget();
+    return;
+  }
+  const old = cur();
+  try {
+    old.widget.pause();
+  } catch {
+    /* sin cargar */
+  }
+  const spare = slots.length > 1 ? slots[1 - active] : null;
+  if (spare && spare.idx === t) {
+    active = 1 - active;
+    if (spare.ready) {
+      spare.widget.seekTo(0);
+      spare.widget.getDuration(setDuration);
+      if (play) startPlayback(spare);
+    }
+    loadInto(old, norm(t + 1)); // el anterior pasa a ser la reserva, con la siguiente
+    return;
+  }
+  loadInto(old, t);
+  if (spare && spare.idx !== norm(t + 1)) loadInto(spare, norm(t + 1));
+}
+
+function toggle() {
+  if (state.playing || state.loading) {
+    wantPlay = false;
+    window.clearTimeout(blockTimer);
+    // Se pausan los dos sin condiciones: antes dependía de una marca de "listo" que se perdía al cambiar de pista.
+    slots.forEach((s) => {
+      try {
+        s.widget.pause();
+      } catch {
+        /* sin cargar */
+      }
+    });
+    pos = { ms: getPositionMs(), at: performance.now() };
+    set({ playing: false, loading: false });
+    return;
+  }
+  wantPlay = true;
+  set({ loading: true, notice: '' });
+  if (!slots.length) ensureWidget();
+  else if (cur().ready) startPlayback(cur());
+}
+
+function getPositionMs() {
+  if (!state.playing) return pos.ms;
+  const ms = pos.ms + (performance.now() - pos.at);
+  const dur = state.duration * 1000;
+  return dur > 0 ? Math.min(ms, dur) : ms;
+}
+
+function prev() {
+  if (getPositionMs() > 3000) seek(0);
+  else go(state.idx - 1, true);
+}
+
+function seek(f) {
+  if (!slots.length || state.duration <= 0) return;
+  const ms = Math.min(1, Math.max(0, f)) * state.duration * 1000;
+  try {
+    cur().widget.seekTo(ms);
+  } catch {
+    return;
+  }
+  pos = { ms, at: performance.now() };
+  set({ time: ms / 1000 });
+}
+
+function changeVolume(d) {
+  const v = Math.min(100, Math.max(0, state.volume + d * STEP));
+  try {
+    window.localStorage.setItem(VOL_KEY, String(v));
+  } catch {
+    /* sin almacenamiento */
+  }
+  set({ volume: v });
+  applyVolume();
+}
+
+const next = () => go(state.idx + 1, true);
+const select = (i) => go(i, true);
+const probeDurations = () => {}; // las duraciones vienen de tracks.js y se corrigen con getDuration
+
+/** Precarga los reproductores cuando el navegador queda libre, para que el primer play no espere. */
+let preloadScheduled = false;
+function schedulePreload() {
+  if (preloadScheduled || typeof window === 'undefined') return;
+  preloadScheduled = true;
+  const run = () => ensureWidget();
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 });
+  else window.setTimeout(run, 2500);
+}
+
+/**
+ * Control del reproductor de música (SoundCloud Widget API). Mismo contrato que la versión con <audio>.
+ * Sin autoplay: la música solo suena al pulsar play. Los reproductores se precargan al quedar libre el navegador.
+ */
+export default function useMusicPlayer({ muted }) {
+  const s = useSyncExternalStore(subscribe, getState);
+
+  useEffect(schedulePreload, []);
+
+  useEffect(() => {
+    mutedFlag = Boolean(muted);
+    applyVolume();
+  }, [muted]);
+
+  return {
+    track: tracks[s.idx],
+    index: s.idx,
+    playing: s.playing,
+    loading: s.loading,
+    started: s.started,
+    notice: s.notice !== '',
+    noticeKind: s.notice,
+    volume: s.volume,
+    time: s.time,
+    duration: s.duration,
+    durations: s.durations,
+    toggle,
+    next,
+    prev,
+    select,
+    seek,
+    changeVolume,
+    probeDurations,
+    getPositionMs
+  };
+}

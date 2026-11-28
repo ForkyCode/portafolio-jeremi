@@ -1,6 +1,11 @@
 import React from 'react';
-import Portfolio from './pages/Portfolio.jsx';
+import JcOs from './jcos/JcOs.jsx';
+import { LangProvider } from './jcos/LangContext.jsx';
 
-const App = () => <Portfolio />;
+const App = () => (
+  <LangProvider>
+    <JcOs />
+  </LangProvider>
+);
 
 export default App;

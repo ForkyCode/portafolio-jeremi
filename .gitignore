@@ -1,4 +1,31 @@
+# Dependencias y build
 node_modules
 dist
+
+# Entorno
 .env
 .env.*.local
+
+# Netlify (estado local del enlace con el sitio)
+.netlify
+
+# Música de uso personal: solo se usa en local para generar los mapas de public/viz
+Music/
+public/music/
+
+# Capturas de referencia de diseño
+Photos/
+
+# Notas de trabajo y herramientas del asistente (no forman parte del sitio)
+PASO-A-PASO.md
+CLAUDE.md
+.claude/
+.agents/
+skills-lock.json
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
