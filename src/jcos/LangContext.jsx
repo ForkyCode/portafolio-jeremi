@@ -3,9 +3,11 @@ import { LANG_KEY, LANGS, UI, pick } from './i18n.js';
 
 const LangContext = createContext(null);
 
+// El sitio abre siempre en inglés. La elección se recuerda solo durante la visita (sessionStorage),
+// para que recargar no la pierda pero una visita nueva vuelva a empezar en inglés.
 function initialLang() {
   try {
-    const v = window.localStorage.getItem(LANG_KEY);
+    const v = window.sessionStorage.getItem(LANG_KEY);
     return LANGS.includes(v) ? v : 'en';
   } catch {
     return 'en';
@@ -18,7 +20,7 @@ export function LangProvider({ children }) {
   useEffect(() => {
     document.documentElement.lang = lang;
     try {
-      window.localStorage.setItem(LANG_KEY, lang);
+      window.sessionStorage.setItem(LANG_KEY, lang);
     } catch {
       /* sin almacenamiento: se ignora */
     }

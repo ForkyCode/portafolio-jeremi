@@ -56,6 +56,12 @@ const subscribe = (l) => {
 };
 const getState = () => state;
 
+// Si este módulo se recarga en caliente (desarrollo), los reproductores de la instancia anterior quedarían
+// sonando sin control: se eliminan al cargar, para que el estado y el audio nunca se desincronicen.
+if (typeof document !== 'undefined') {
+  document.querySelectorAll('iframe[data-jcos-sc]').forEach((f) => f.remove());
+}
+
 let apiPromise = null;
 let initPromise = null;
 // Dos reproductores de SoundCloud: el activo y uno de reserva con la pista siguiente ya cargada,
@@ -69,6 +75,9 @@ let blockTimer = 0;
 let noticeTimer = 0;
 let lastEmit = 0;
 let pos = { ms: 0, at: 0 };
+let posCorr = null; // corrección que converge a la posición real del último PLAY_PROGRESS
+let awaitProgress = false; // tras PLAY, hasta el primer PLAY_PROGRESS de esa reproducción
+let lastOutMs = -1; // última posición devuelta (garantiza monotonía)
 
 const norm = (i) => ((i % tracks.length) + tracks.length) % tracks.length;
 const cur = () => slots[active];
@@ -172,6 +181,7 @@ function onPlay() {
   window.clearTimeout(blockTimer);
   errors = 0;
   pos = { ms: pos.ms, at: performance.now() };
+  awaitProgress = true; // no se extrapola hasta el primer PLAY_PROGRESS (SoundCloud emite PLAY antes de que el audio avance)
   applyVolume();
   set({ playing: true, started: true, loading: false, notice: '' });
 }
@@ -181,7 +191,12 @@ function onPause() {
 }
 function onProgress(e) {
   const now = performance.now();
+  // Posición suave: la salida actual se conserva y la diferencia con el valor real se absorbe linealmente
+  // (>= 100 ms, nunca más rápido que 2x ni hacia atrás); un salto grande (seek) no se suaviza.
+  const c0 = state.playing ? getPositionMs() - e.currentPosition : 0;
+  awaitProgress = false;
   pos = { ms: e.currentPosition, at: now };
+  posCorr = Math.abs(c0) < 500 ? { c0, T: Math.max(100, 2 * Math.abs(c0)), posAt: now } : null;
   if (now - lastEmit >= EMIT_MS) {
     lastEmit = now;
     set({ time: e.currentPosition / 1000 });
@@ -191,7 +206,9 @@ function onProgress(e) {
 function makeSlot(SC, idx) {
   const f = document.createElement('iframe');
   f.title = 'SoundCloud';
-  f.allow = 'autoplay';
+  f.dataset.jcosSc = '1';
+  // encrypted-media y unload: el reproductor de SoundCloud los usa; sin permiso llena la consola de avisos.
+  f.allow = 'autoplay; encrypted-media; unload';
   f.setAttribute('aria-hidden', 'true');
   f.tabIndex = -1;
   f.width = '300';
@@ -300,8 +317,16 @@ function toggle() {
 }
 
 function getPositionMs() {
-  if (!state.playing) return pos.ms;
-  const ms = pos.ms + (performance.now() - pos.at);
+  if (!state.playing) {
+    lastOutMs = -1;
+    return pos.ms;
+  }
+  const now = performance.now();
+  let ms = awaitProgress ? pos.ms : pos.ms + (now - pos.at);
+  if (posCorr && posCorr.posAt === pos.at) ms += posCorr.c0 * Math.max(0, 1 - (now - pos.at) / posCorr.T);
+  // Monotónica mientras suena: solo se acepta retroceder si es un seek real (> 150 ms).
+  if (ms < lastOutMs && lastOutMs - ms < 150) ms = lastOutMs;
+  lastOutMs = ms;
   const dur = state.duration * 1000;
   return dur > 0 ? Math.min(ms, dur) : ms;
 }
@@ -338,19 +363,25 @@ const next = () => go(state.idx + 1, true);
 const select = (i) => go(i, true);
 const probeDurations = () => {}; // las duraciones vienen de tracks.js y se corrigen con getDuration
 
-/** Precarga los reproductores cuando el navegador queda libre, para que el primer play no espere. */
+/**
+ * Precarga los reproductores con la PRIMERA interaccion real del usuario (no en idle): asi la carga
+ * inicial no arrastra el JS, las cookies ni los iframes de SoundCloud, y el primer play sigue siendo rapido.
+ */
 let preloadScheduled = false;
 function schedulePreload() {
   if (preloadScheduled || typeof window === 'undefined') return;
   preloadScheduled = true;
-  const run = () => ensureWidget();
-  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 });
-  else window.setTimeout(run, 2500);
+  const events = ['pointerdown', 'keydown', 'pointermove'];
+  const run = () => {
+    events.forEach((e) => window.removeEventListener(e, run));
+    ensureWidget();
+  };
+  events.forEach((e) => window.addEventListener(e, run, { once: true, passive: true }));
 }
 
 /**
  * Control del reproductor de música (SoundCloud Widget API). Mismo contrato que la versión con <audio>.
- * Sin autoplay: la música solo suena al pulsar play. Los reproductores se precargan al quedar libre el navegador.
+ * Sin autoplay: la música solo suena al pulsar play. Los reproductores se precargan con la primera interaccion del usuario.
  */
 export default function useMusicPlayer({ muted }) {
   const s = useSyncExternalStore(subscribe, getState);

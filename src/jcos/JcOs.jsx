@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import BootScreen from './BootScreen.jsx';
-import EntryPopup from './EntryPopup.jsx';
-import PowerOn from './PowerOn.jsx';
-import Desktop from './Desktop.jsx';
+import BootScreen from './intro/BootScreen.jsx';
+import EntryPopup from './intro/EntryPopup.jsx';
+import PowerOn from './intro/PowerOn.jsx';
+import Desktop from './desktop/Desktop.jsx';
 import useReducedMotion from './useReducedMotion.js';
 import { installClickSound, playPowerOn, setSfxMuted } from './audio.js';
 import './cursors.css';
-import { MODULE_IDS } from './modules.js';
+import { MODULE_IDS } from './windows/modules.js';
 
 const SEEN_KEY = 'jcos_intro_seen';
 const MUTE_KEY = 'jcos_muted';

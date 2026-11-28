@@ -27,13 +27,15 @@ body {
   animation: jcFade 200ms ease-out both;
 }
 
+/* Las animaciones de entrada parten de 0.01 y no de 0: Chrome no cuenta como candidato a LCP lo que se
+   pinta con opacidad 0, y a veces Lighthouse devolvia NO_LCP (sin puntuacion de rendimiento). */
 @keyframes jcFade {
-  from { opacity: 0; }
+  from { opacity: 0.01; }
   to { opacity: 1; }
 }
 
 @keyframes jcWinIn {
-  from { opacity: 0; transform: scale(0.96); }
+  from { opacity: 0.01; transform: scale(0.96); }
   to { opacity: 1; transform: scale(1); }
 }
 
@@ -60,26 +62,59 @@ body {
   100% { transform: scaleX(1) scaleY(1); filter: brightness(1); }
 }
 
-@keyframes jcSway {
-  0%, 100% { transform: rotate(-1deg); }
-  50% { transform: rotate(1deg); }
+/* Zona con desplazamiento y barra propia (ScrollArea.jsx): la nativa se oculta porque no admite el cursor del sitio. */
+.jc-sa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.jc-scroll::-webkit-scrollbar { width: 10px; }
-.jc-scroll::-webkit-scrollbar-thumb { background: #4a1d7a; border-radius: 6px; }
-.jc-scroll::-webkit-scrollbar-track { background: #140a26; }
+.jc-sa-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.jc-sa-view::-webkit-scrollbar {
+  display: none;
+}
+
+.jc-sb-track {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  bottom: 3px;
+  width: 10px;
+  border-radius: 6px;
+  background: #140a26;
+}
+
+.jc-sb-thumb {
+  width: 100%;
+  border-radius: 6px;
+  background: #4a1d7a;
+  touch-action: none;
+  will-change: transform;
+}
+
+.jc-sb-thumb:hover,
+.jc-sb-thumb.jc-sb-dragging {
+  background: #7a1cac;
+}
+
+/* En táctil el navegador ya usa barras superpuestas: no hace falta la propia. */
+@media (pointer: coarse) {
+  .jc-sb-track { display: none; }
+}
 
 @keyframes jcOut {
   from { opacity: 1; }
   to { opacity: 0; }
 }
-
-/* Fondo: capa estática y lienzo WebGL (src/jcos/Wallpaper.jsx) */
-@keyframes jcWallIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.jc-wall-canvas { animation: jcWallIn 600ms ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
   *,

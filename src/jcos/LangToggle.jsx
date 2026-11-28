@@ -2,7 +2,7 @@ import React from 'react';
 import { Languages } from 'lucide-react';
 import { useLang } from './LangContext.jsx';
 
-// Conmutador único EN <-> ES. El texto visible son códigos de idioma; el aria-label describe la acción.
+// Conmutador único EN <-> ES. El aria-label empieza por el texto visible (WCAG 2.5.3) y añade la acción.
 export default function LangToggle({ className = '' }) {
   const { lang, toggle, ui } = useLang();
   const on = 'text-white font-bold underline underline-offset-4';
@@ -14,7 +14,7 @@ export default function LangToggle({ className = '' }) {
         e.stopPropagation();
         toggle();
       }}
-      aria-label={ui.toggleAria}
+      aria-label={`EN/ES: ${ui.toggleAria}`}
       className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-2 border px-3 font-display text-xs tracking-widest hover:bg-white/10 ${className}`}
     >
       <Languages size={16} aria-hidden="true" />
