@@ -14,7 +14,7 @@ export const profile = {
   cityShort: b('Panama City', 'Ciudad de Panamá'),
   cityContact: b('Panama City, Panama', 'Ciudad de Panamá, Panamá'),
   tagline: b('Building Scalable Solutions', 'Construyendo soluciones escalables'),
-  photo: '/Imagenes/Fotocomponentehero.png',
+  photo: '/Imagenes/Fotocomponentehero.webp',
   summary: b(
     'Full-Stack Software Engineer with 4 years of experience designing and delivering scalable backend services, REST APIs, and enterprise applications with Java/Spring Boot, Python, Node.js, PostgreSQL, MySQL and Supabase. On the frontend, I build responsive, component-based applications with React, Next.js, Vue.js, Angular, and TypeScript (Material UI, Quasar). Experienced in software architecture, cloud infrastructure, CI/CD, system integrations, and LLM powered solutions on the Microsoft ecosystem.',
     'Ingeniero de Software Full-Stack con 4 años de experiencia diseñando y entregando servicios backend escalables, APIs REST y aplicaciones empresariales con Java/Spring Boot, Python, Node.js, PostgreSQL, MySQL y Supabase. En el frontend, construyo aplicaciones responsivas basadas en componentes con React, Next.js, Vue.js, Angular y TypeScript (Material UI, Quasar). Con experiencia en arquitectura de software, infraestructura en la nube, CI/CD, integraciones de sistemas y soluciones impulsadas por LLM en el ecosistema de Microsoft.'
@@ -45,8 +45,7 @@ export const skills = [
       'Codex',
       'Antigravity',
       'Microsoft Copilot Studio',
-      b('LLM response validation', 'Validación de respuestas de LLM'),
-      b('Prompt engineering', 'Ingeniería de prompts')
+      b('LLM response validation', 'Validación de respuestas de LLM')
     ]
   },
   {
@@ -84,9 +83,9 @@ export const projects = [
       b('Optimized for SEO and Conversion', 'Optimizada para SEO y conversión')
     ],
     url: 'https://simplycodia.com/',
-    desktop: '/Imagenes/proyectos/simplycodia-desktop.jpg',
+    desktop: '/Imagenes/proyectos/simplycodia-desktop.webp',
     desktopAlt: b('SimplyCodia website, desktop view', 'Sitio de SimplyCodia, vista de escritorio'),
-    mobile: '/Imagenes/proyectos/simplycodia-mobile.jpg',
+    mobile: '/Imagenes/proyectos/simplycodia-mobile.webp',
     mobileAlt: b('SimplyCodia website, mobile view', 'Sitio de SimplyCodia, vista móvil')
   },
   {
@@ -103,9 +102,9 @@ export const projects = [
       b('Real-time Availability Checks', 'Verificación de disponibilidad en tiempo real')
     ],
     url: 'https://birdinginpanama.com/',
-    desktop: '/Imagenes/proyectos/birding-desktop.jpg',
+    desktop: '/Imagenes/proyectos/birding-desktop.webp',
     desktopAlt: b('Birding In Panama website, desktop view', 'Sitio de Birding In Panama, vista de escritorio'),
-    mobile: '/Imagenes/proyectos/birding-mobile.jpg',
+    mobile: '/Imagenes/proyectos/birding-mobile.webp',
     mobileAlt: b('Birding In Panama website, mobile view', 'Sitio de Birding In Panama, vista móvil')
   },
   {
@@ -116,9 +115,9 @@ export const projects = [
       'Plataforma digital completa para empresa de asesoría financiera.'
     ),
     url: 'https://mycapitalsafe.com/',
-    desktop: '/Imagenes/proyectos/capitalsafe-desktop.jpg',
+    desktop: '/Imagenes/proyectos/capitalsafe-desktop.webp',
     desktopAlt: b('Capital Safe Asesores website, desktop view', 'Sitio de Capital Safe Asesores, vista de escritorio'),
-    mobile: '/Imagenes/proyectos/capitalsafe-mobile.jpg',
+    mobile: '/Imagenes/proyectos/capitalsafe-mobile.webp',
     mobileAlt: b('Capital Safe Asesores website, mobile view', 'Sitio de Capital Safe Asesores, vista móvil')
   },
   {
@@ -129,9 +128,9 @@ export const projects = [
       'Desarrollo completo del sitio web corporativo. Incluye sistema de citas, blog legal y panel administrativo.'
     ),
     url: 'https://quintanareyesabogados.com/es/',
-    desktop: '/Imagenes/proyectos/quintanareyes-desktop.jpg',
+    desktop: '/Imagenes/proyectos/quintanareyes-desktop.webp',
     desktopAlt: b('Quintana Reyes & Asociados website, desktop view', 'Sitio de Quintana Reyes & Asociados, vista de escritorio'),
-    mobile: '/Imagenes/proyectos/quintanareyes-mobile.jpg',
+    mobile: '/Imagenes/proyectos/quintanareyes-mobile.webp',
     mobileAlt: b('Quintana Reyes & Asociados website, mobile view', 'Sitio de Quintana Reyes & Asociados, vista móvil')
   }
 ];
@@ -140,9 +139,14 @@ export const projects = [
 // Capturas en public/Imagenes/proyectos/. `stack` y `features` son opcionales.
 
 export const upcoming = {
-  title: 'Itravelly',
+  title: 'Pipcat',
+  icon: '/icons/pipcat.webp',
+  iconAlt: b('Pipcat logo', 'Logotipo de Pipcat'),
   tag: b('In development', 'En desarrollo'),
-  description: b('Project under development. Coming Soon.', 'Proyecto en desarrollo. Próximamente.')
+  description: b(
+    'AI agent for market analysis and trade entries on stock indices. It reads price action, proposes entries with defined risk, and explains its reasoning.',
+    'Agente de IA para análisis y entradas de mercado en índices bursátiles. Lee la acción del precio, propone entradas con riesgo definido y explica su razonamiento.'
+  )
 };
 
 export const experience = [
@@ -307,7 +311,7 @@ export const achievements = [
 
 // Líneas del boot: sin nombres de producto de terceros de la interfaz.
 export const bootLines = [
-  { text: b('JC-OS boot sequence v1.0', 'Secuencia de arranque JC-OS v1.0'), status: 'OK' },
+  { text: b('ForkyCode boot sequence v1.0', 'Secuencia de arranque ForkyCode v1.0'), status: 'OK' },
   { text: b('Mounting memory', 'Montando memoria'), status: 'OK' },
   { text: b('Loaded module: backend (Java/Spring Boot, Python, Node.js)', 'Módulo cargado: backend (Java/Spring Boot, Python, Node.js)'), pct: 12 },
   { text: b('Loaded module: frontend (React, Next.js, Vue, TypeScript)', 'Módulo cargado: frontend (React, Next.js, Vue, TypeScript)'), pct: 24 },

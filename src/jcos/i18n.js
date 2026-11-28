@@ -8,7 +8,7 @@ export const UI = {
   en: {
     toggleAria: 'Switch to Spanish',
     boot: {
-      core: 'JC-OS CORE v1.0',
+      core: 'ForkyCode CORE v1.0',
       status: 'Loading portfolio…',
       skip: 'Skip intro (Esc)',
       final: "All modules loaded. Launching Jeremi's portfolio"
@@ -40,12 +40,11 @@ export const UI = {
       progress: 'Track progress',
       expand: 'Open full player',
       collapse: 'Close full player',
-      visualizer: 'Music visualizer',
+      visualizer: 'Music visualization',
       mutedNote: 'Sound is off',
       idle: 'Press play to start',
       error: 'Track unavailable, skipping',
       window: 'Music player window',
-      ambience: 'Ambience',
       playlist: 'Playlist',
       blocked: 'Press play again',
       loading: 'Loading',
@@ -113,7 +112,7 @@ export const UI = {
   es: {
     toggleAria: 'Cambiar a inglés',
     boot: {
-      core: 'JC-OS NÚCLEO v1.0',
+      core: 'ForkyCode NÚCLEO v1.0',
       status: 'Cargando portafolio…',
       skip: 'Saltar intro (Esc)',
       final: 'Todos los módulos cargados. Iniciando el portafolio de Jeremi'
@@ -145,12 +144,11 @@ export const UI = {
       progress: 'Progreso de la canción',
       expand: 'Abrir reproductor completo',
       collapse: 'Cerrar reproductor completo',
-      visualizer: 'Visualización de música',
+      visualizer: 'Visualización de la música',
       mutedNote: 'El sonido está apagado',
       idle: 'Pulsa play para empezar',
       error: 'Pista no disponible, se omite',
       window: 'Ventana del reproductor',
-      ambience: 'Ambiente',
       playlist: 'Lista de reproducción',
       blocked: 'Pulsa play otra vez',
       loading: 'Cargando',

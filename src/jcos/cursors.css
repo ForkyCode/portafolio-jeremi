@@ -36,3 +36,12 @@ textarea,
 .jc-grab.jc-grabbing * {
   cursor: url('/cursors/grab.svg') 14 10, grabbing;
 }
+
+/* Barra de desplazamiento propia. */
+.jc-sb-thumb {
+  cursor: url('/cursors/hand.svg') 12 2, grab;
+}
+
+.jc-sb-thumb.jc-sb-dragging {
+  cursor: url('/cursors/grab.svg') 14 10, grabbing;
+}

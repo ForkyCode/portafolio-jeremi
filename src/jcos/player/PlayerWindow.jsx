@@ -6,7 +6,8 @@ import { useLang } from '../LangContext.jsx';
 import useIsDesktop from '../useIsDesktop.js';
 import Marquee, { formatTime } from './Marquee.jsx';
 import ScNotice from './ScNotice.jsx';
-import Visualizer, { PRESETS } from './Visualizer.jsx';
+import ScrollArea from '../ScrollArea.jsx';
+import Visualizer from './Visualizer.jsx';
 
 const STEP = 16;
 const MIN_VISIBLE_X = 80;
@@ -93,7 +94,6 @@ export default function PlayerWindow({ open, p, t, top, reduced, onClose }) {
   const draggingRef = useRef(false);
   const actual = p.duration > 0 ? Math.min(1, p.time / p.duration) : 0;
   const frac = drag ?? actual;
-  const preset = PRESETS[p.index % PRESETS.length];
 
   useEffect(() => {
     if (!open) return undefined;
@@ -159,7 +159,7 @@ export default function PlayerWindow({ open, p, t, top, reduced, onClose }) {
         </button>
       </header>
 
-      <div className="jc-scroll min-h-0 flex-1 overflow-y-auto">
+      <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-2 p-2 xl:flex-row">
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <div className="jc-pw-now rounded-[6px] px-3 py-2">
@@ -180,7 +180,7 @@ export default function PlayerWindow({ open, p, t, top, reduced, onClose }) {
               {p.notice ? <p className="truncate text-xs text-neon-pink">{p.noticeKind === 'blocked' ? t.blocked : t.error}</p> : null}
             </div>
 
-            <div className="jc-pw-screen relative aspect-video min-h-[200px] w-full overflow-hidden rounded-[6px] md:aspect-auto md:h-[clamp(200px,calc(100dvh-var(--jc-pw-top)-19rem),24rem)]">
+            <div className="jc-pw-screen relative aspect-video min-h-[236px] w-full overflow-hidden rounded-[6px] md:aspect-auto md:h-[clamp(236px,calc(100dvh-var(--jc-pw-top)-16.75rem),26.25rem)]">
               <Visualizer
                 active={open}
                 playing={p.playing}
@@ -193,15 +193,6 @@ export default function PlayerWindow({ open, p, t, top, reduced, onClose }) {
                 bpm={p.track.bpm}
                 label={t.visualizer}
               />
-            </div>
-
-            <div className="jc-pw-strip flex items-center justify-between gap-3 rounded-[4px] px-2.5 py-1 text-[12px]">
-              <span className="min-w-0 truncate font-bold text-white">
-                {t.ambience}: {preset}
-              </span>
-              <span className="shrink-0 tabular-nums text-ink2" aria-hidden="true">
-                {p.index + 1}/{tracks.length}
-              </span>
             </div>
 
             <div className="jc-pw-deck rounded-[8px] px-3 pb-3 pt-2.5">
@@ -318,7 +309,7 @@ export default function PlayerWindow({ open, p, t, top, reduced, onClose }) {
             </ul>
           </div>
         </div>
-      </div>
+      </ScrollArea>
       <p className="sr-only" role="status" aria-live="polite">
         {moved}
       </p>

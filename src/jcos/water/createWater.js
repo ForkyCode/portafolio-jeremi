@@ -313,7 +313,37 @@ export function createWater(container, { onFirstFrame, onLost, onRestored, simGa
   canvas.addEventListener('webglcontextlost', onCtxLost);
   canvas.addEventListener('webglcontextrestored', onCtxRestored);
 
-  start();
+  // Compila los programas antes del primer fotograma, uno por tarea (con KHR_parallel_shader_compile, ademas en
+  // paralelo): el primer render compilando todo de golpe bloqueaba el hilo principal ~250 ms.
+  const yieldToMain = () =>
+    globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0));
+  const warmUp = async () => {
+    const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+    try {
+      for (const [target, mat] of [
+        [simScene, updateMat],
+        [simScene, dropMat],
+        [scene, sceneMat]
+      ]) {
+        if (destroyed) return;
+        const quad = target.children[0];
+        quad.material = mat;
+        // La simulacion se renderiza a una textura: el programa depende del destino, asi que se compila con el.
+        renderer.setRenderTarget(target === simScene ? write : null);
+        if (parallel) await renderer.compileAsync(target, camera);
+        else {
+          renderer.compile(target, camera);
+          await yieldToMain();
+        }
+      }
+    } catch {
+      /* se compila en el primer render */
+    }
+    if (destroyed) return;
+    renderer.setRenderTarget(null);
+    start();
+  };
+  warmUp();
 
   return {
     dispose() {
