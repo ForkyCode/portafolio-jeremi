@@ -6,7 +6,7 @@ import LangToggle from '../LangToggle.jsx';
 import { useLang } from '../LangContext.jsx';
 
 export default function EntryPopup({ onStart, onSkip }) {
-  const { L, ui } = useLang();
+  const { L, ui, lang } = useLang();
   const ref = useRef(null);
   useFocusTrap(ref, true);
 
@@ -34,7 +34,15 @@ export default function EntryPopup({ onStart, onSkip }) {
           <h1 id="jcos-entry-title" className="font-display text-[19px] font-bold leading-snug text-ink [text-wrap:balance] sm:whitespace-nowrap sm:text-[20px]">
             {ui.popup.title}
           </h1>
-          <p className="text-ink2">{L(profile.role)} · {L(profile.cityShort)}</p>
+          {/* En español el texto es más largo y partía dejando una palabra suelta: va en dos líneas (rol / ciudad). */}
+          {lang === 'es' ? (
+            <p className="text-ink2">
+              <span className="block">{L(profile.role)}</span>
+              <span className="block">{L(profile.cityShort)}</span>
+            </p>
+          ) : (
+            <p className="text-ink2">{L(profile.role)} · {L(profile.cityShort)}</p>
+          )}
           {/* Botón de arcade ochentero: caja plana, borde rosa y sombra dura cian desplazada; se hunde al pulsar. */}
           <button
             type="button"
