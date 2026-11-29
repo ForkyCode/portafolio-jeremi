@@ -4,6 +4,7 @@ import { tracks } from '../../data/tracks.js';
 const VOL_KEY = 'jcos_music_volume_v2'; // v2: el valor por defecto pasó a 10 %
 const STEP = 10;
 const API_SRC = 'https://w.soundcloud.com/player/api.js';
+const BLOCK_TOUCH_MS = 2500; // en táctil se ofrece antes el toque directo
 const BLOCK_MS = 10000; // sin evento PLAY en este tiempo => autoplay bloqueado
 const EMIT_MS = 250; // el estado `time` de React se actualiza como mucho 4 veces por segundo
 const OPTS = {
@@ -40,6 +41,7 @@ let state = {
   started: false,
   loading: false,
   notice: '', // '' | 'error' | 'blocked'
+  needsTap: false, // true mientras el reproductor de SoundCloud está visible esperando un toque directo
   volume: readVolume(),
   time: 0,
   duration: tracks[0] ? secs(tracks[0].durationMs) : 0,
@@ -61,6 +63,18 @@ const getState = () => state;
 if (typeof document !== 'undefined') {
   document.querySelectorAll('iframe[data-jcos-sc]').forEach((f) => f.remove());
 }
+
+// El iframe de SoundCloud vive oculto. En teléfonos el navegador solo deja arrancar el audio con un toque
+// DENTRO del propio iframe, así que cuando hace falta se muestra como una tarjeta abajo para ese toque.
+const FRAME_HIDDEN =
+  'position:fixed;left:0;bottom:0;width:300px;height:120px;border:0;opacity:0;pointer-events:none;z-index:-1';
+const FRAME_SHOWN =
+  'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(94vw,380px);height:120px;border:2px solid #FF5FA2;border-radius:6px;box-shadow:5px 5px 0 #3DE6F0;background:#0A0414;opacity:1;pointer-events:auto;z-index:2147483000';
+// En táctil se usa un solo reproductor: el toque del usuario solo desbloquea el audio de ese iframe.
+const TOUCH = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+let audible = false; // el audio de la reproducción actual ya avanzó de verdad
+let playFrom = -1;
 
 let apiPromise = null;
 let initPromise = null;
@@ -112,17 +126,31 @@ function widgetSrc(url) {
 function showNotice(kind) {
   window.clearTimeout(noticeTimer);
   set({ notice: kind });
-  noticeTimer = window.setTimeout(() => set({ notice: '' }), 4000);
+  // El aviso de "toca el reproductor" se queda hasta que arranque; los demás se van solos.
+  if (kind !== 'blocked') noticeTimer = window.setTimeout(() => set({ notice: '' }), 4000);
+}
+
+/** Muestra el reproductor de SoundCloud activo para que el usuario lo toque directamente. */
+function revealFrame() {
+  if (!slots.length || state.needsTap) return;
+  cur().frame.style.cssText = FRAME_SHOWN;
+  set({ needsTap: true, loading: false });
+  showNotice('blocked');
+}
+function hideFrames() {
+  slots.forEach((sl) => {
+    sl.frame.style.cssText = FRAME_HIDDEN;
+  });
+  if (state.needsTap) set({ needsTap: false, notice: '' });
 }
 
 function armBlockTimer() {
   window.clearTimeout(blockTimer);
   blockTimer = window.setTimeout(() => {
-    if (state.playing) return;
-    wantPlay = false;
-    set({ loading: false });
-    showNotice('blocked');
-  }, BLOCK_MS);
+    if (audible) return;
+    // El navegador no dejó arrancar el audio por código: se ofrece el toque directo.
+    revealFrame();
+  }, TOUCH ? BLOCK_TOUCH_MS : BLOCK_MS);
 }
 
 /** El volumen y el silencio se aplican siempre a los dos reproductores (SoundCloud usa 0–100). */
@@ -178,16 +206,25 @@ function fail() {
 }
 
 function onPlay() {
-  window.clearTimeout(blockTimer);
   errors = 0;
   pos = { ms: pos.ms, at: performance.now() };
   awaitProgress = true; // no se extrapola hasta el primer PLAY_PROGRESS (SoundCloud emite PLAY antes de que el audio avance)
   applyVolume();
-  set({ playing: true, started: true, loading: false, notice: '' });
+  // PLAY no garantiza sonido: si el navegador bloquea el audio, SoundCloud emite PLAY igualmente y el tiempo no
+  // avanza. Hasta ver avanzar el audio (onProgress) se mantiene el temporizador que ofrece el toque directo.
+  audible = false;
+  playFrom = -1;
+  armBlockTimer();
+  set({ playing: true, started: true, loading: false });
 }
 function onPause() {
   pos = { ms: getPositionMs(), at: performance.now() };
   set({ playing: false });
+  // Pausa sin que el audio llegara a avanzar y sin que el usuario la pidiera: fue un bloqueo del navegador.
+  if (wantPlay && !audible) {
+    window.clearTimeout(blockTimer);
+    revealFrame();
+  }
 }
 function onProgress(e) {
   const now = performance.now();
@@ -195,6 +232,16 @@ function onProgress(e) {
   // (>= 100 ms, nunca más rápido que 2x ni hacia atrás); un salto grande (seek) no se suaviza.
   const c0 = state.playing ? getPositionMs() - e.currentPosition : 0;
   awaitProgress = false;
+  // El audio suena de verdad cuando la posición avanza respecto a la primera lectura tras PLAY.
+  if (!audible) {
+    if (playFrom < 0) playFrom = e.currentPosition;
+    else if (e.currentPosition > playFrom + 120) {
+      audible = true;
+      window.clearTimeout(blockTimer);
+      hideFrames();
+      ensureSpare();
+    }
+  }
   pos = { ms: e.currentPosition, at: now };
   posCorr = Math.abs(c0) < 500 ? { c0, T: Math.max(100, 2 * Math.abs(c0)), posAt: now } : null;
   if (now - lastEmit >= EMIT_MS) {
@@ -213,11 +260,10 @@ function makeSlot(SC, idx) {
   f.tabIndex = -1;
   f.width = '300';
   f.height = '120';
-  f.style.cssText =
-    'position:fixed;left:0;bottom:0;width:300px;height:120px;border:0;opacity:0;pointer-events:none;z-index:-1';
+  f.style.cssText = FRAME_HIDDEN;
   f.src = widgetSrc(tracks[idx].url);
   document.body.appendChild(f);
-  const slot = { widget: SC.Widget(f), idx, ready: false };
+  const slot = { widget: SC.Widget(f), frame: f, idx, ready: false };
   const E = SC.Widget.Events;
   const mine = (fn) => (e) => {
     if (slot === cur()) fn(e);
@@ -240,9 +286,10 @@ function ensureWidget() {
   if (initPromise) return initPromise;
   initPromise = loadApi()
     .then((SC) => {
+      // Al principio solo el reproductor activo: cargar dos a la vez retrasa el arranque, sobre todo en móvil.
+      // El de reserva (pista siguiente) se crea cuando el primero ya está sonando (ver ensureSpare).
       slots = [makeSlot(SC, state.idx)];
       active = 0;
-      if (tracks.length > 1) slots.push(makeSlot(SC, norm(state.idx + 1)));
     })
     .catch(() => {
       initPromise = null;
@@ -252,6 +299,12 @@ function ensureWidget() {
       showNotice('error');
     });
   return initPromise;
+}
+
+/** Crea el reproductor de reserva con la pista siguiente, una vez que el activo ya suena. */
+function ensureSpare() {
+  if (TOUCH || slots.length !== 1 || tracks.length < 2 || !window.SC || !window.SC.Widget) return;
+  slots.push(makeSlot(window.SC, norm(state.idx + 1)));
 }
 
 /** Carga una pista en un reproductor. READY no vuelve a dispararse tras load(): se usa su callback. */
@@ -273,6 +326,7 @@ function go(i, play) {
     if (play) ensureWidget();
     return;
   }
+  hideFrames();
   const old = cur();
   try {
     old.widget.pause();
@@ -295,7 +349,14 @@ function go(i, play) {
 }
 
 function toggle() {
-  if (state.playing || state.loading) {
+  if (state.loading && !state.playing) {
+    // Toques repetidos mientras carga: antes cada toque extra cancelaba el arranque. Ahora se mantiene la
+    // intención de reproducir y, si el reproductor ya está listo, se reintenta dentro de este mismo gesto.
+    wantPlay = true;
+    if (slots.length && cur().ready) startPlayback(cur());
+    return;
+  }
+  if (state.playing) {
     wantPlay = false;
     window.clearTimeout(blockTimer);
     // Se pausan los dos sin condiciones: antes dependía de una marca de "listo" que se perdía al cambiar de pista.
@@ -401,6 +462,7 @@ export default function useMusicPlayer({ muted }) {
     started: s.started,
     notice: s.notice !== '',
     noticeKind: s.notice,
+    needsTap: s.needsTap,
     volume: s.volume,
     time: s.time,
     duration: s.duration,
